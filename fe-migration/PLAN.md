@@ -1,12 +1,14 @@
 # Plan: replace the nectr API with in-browser DuckDB queries (cpr-explorer-v2)
 
+> **Status:** implemented in [dsi-rse/cpr-explorer-v2#17](https://github.com/dsi-rse/cpr-explorer-v2/pull/17). The explorer's `src/utils/queries.ts` is now the live query code, and §1 below is the data contract. `reference_queries.py` remains the pipeline-side check that a build still answers the explorer's queries.
+
 **For:** an agent working in `dsi-rse/cpr-explorer-v2`.
 **Goal:** the FE stops calling nectr (`VITE_DATA_ENDPOINT`, a Lambda + DynamoDB + Webiny stack) and instead runs DuckDB-WASM in the browser. It reads static parquet files from Cloudflare R2 with HTTP range requests, so each query downloads only the columns and row groups it needs. Rows reaching `staticData` and the options UI must keep the shape they have today, so components don't change.
 
 Everything in the [`fe-migration/`](https://github.com/open-spatial-lab/cpr/tree/main/fe-migration) folder of `open-spatial-lab/cpr` is input to this plan:
 
 - `reference_queries.py` builds every query the FE makes, as DuckDB SQL. **Port it to TypeScript. It is the spec.**
-- `fixtures.json` holds 25 snapshots of the live nectr API (2026-10-08), covering every view and filter type. The reference SQL reproduces all 25 against `v1` (`python fe-migration/reference_queries.py <base>/v1` → "all cases match the API").
+- `fixtures.json` holds 31 snapshots of the live nectr API (2026-10-08), covering every view and filter type. It's the explorer's copy (`scripts/fixtures.json`), which added 6 cases to the original 25. The reference SQL reproduces all 31 against `v1` (`python fe-migration/reference_queries.py <base>/v1` → "all cases match the API").
 - `../cli/build_r2.py` is the pipeline step that produces the data files. You don't need to run it: `v1` is on R2 in the `pesticide-data` bucket, and the `manifest.json` / `preview.json` pointers are added during setup (`RUNBOOK.md` in the cpr repo).
 
 The FE repo had in-progress lint/prettier changes on `main` when this was written. Branch from the latest `origin/main`.
@@ -15,7 +17,7 @@ The FE repo had in-progress lint/prettier changes on `main` when this was writte
 
 ## 1. Data on R2 (read-only for you)
 
-`VITE_DATA_URL` is the bucket root, for example `https://<r2-custom-domain>`. Ask Dylan for the value.
+`VITE_DATA_URL` is the bucket root: `https://pesticide.cdn.uchicago-dsi.org`, which the explorer uses by default.
 
 **Versions and the manifest.** Each data build is an immutable folder (`/v1`, `/v20270115-0930`, …), cached forever. `GET ${VITE_DATA_URL}/manifest.json` (served `no-cache`) says which one is live:
 
@@ -104,7 +106,7 @@ At startup, fetch the manifest and read every data file from `${VITE_DATA_URL}/$
 - **Class and health filters match whole IDs from pipe-joined lists** (`list_has_any(string_split(…, '|'), […])`), not substrings.
 - **Intensity** = `round(round(lbs, 2) / sqmi, 2)`. Computing it from rounded pounds matches the old API exactly.
 - **Timeseries keys:**
-  - class series: single class IDs, and a chemical in two selected classes counts toward both;
+  - class series: each chemical's pipe-joined class IDs (`INO|FUM`), as nectr returned them. The FE's `cleanMultiCategoryData` splits them into the selected classes and their combinations, so a chemical in two selected classes is counted once;
   - use-type series: `ai_type` as a string ID (`'0'`, `'5'`);
   - product series: returns both `lbs_chm_used` and `lbs_prd_used`.
   - Empty results (`[]`) are legitimate. Two fixtures are empty, so show the existing "no data" state.
@@ -138,7 +140,7 @@ At startup, fetch the manifest and read every data file from `${VITE_DATA_URL}/$
 ## 6. Done when
 
 - [ ] No references to `VITE_DATA_ENDPOINT`, nectr IDs, `constructQuery`, or `msgpackr` remain in `src/`.
-- [ ] `pnpm parity`: all 25 fixture cases pass against `${VITE_DATA_URL}/v1`.
+- [ ] `pnpm parity`: all 31 fixture cases pass against `${VITE_DATA_URL}/v1`.
 - [ ] Pointing `manifest.json` at another version switches the site's data and year range on reload, with no rebuild.
 - [ ] `?preview` loads the version in `preview.json` and shows the preview banner; without it, the site never reads `preview.json`.
 - [ ] Every map layer × view (map, dual view), every timeseries type, all filter dropdowns, the data table, CSV/XLSX downloads, and saved/shared selections work in `pnpm dev` against R2.

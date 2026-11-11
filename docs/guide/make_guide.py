@@ -164,14 +164,15 @@ story = [
   P("Connect (first time only)", h3),
   steps([
     "Open Cyberduck and click <b>Open Connection</b>. In the list at the top of the window, choose <b>Amazon S3</b>.",
-    "Enter the <b>Server</b>, <b>Access Key ID</b> and <b>Secret Access Key</b> that Dylan sent you, exactly as sent. "
-    "Click <b>Connect</b>.",
+    "Enter the <b>Server</b>, <b>Access Key ID</b> and <b>Secret Access Key</b> that Dylan sent you, exactly as sent.",
+    f"Click <b>More Options</b> at the bottom of the window. In <b>Path</b>, type {code('pesticide-data-raw')}. "
+    "Your key opens only this bucket, so Cyberduck needs to be told where to go. Click <b>Connect</b>.",
     "To skip these steps next time, save the connection: choose <b>Bookmark</b>, then <b>New Bookmark</b>. After "
     "that, double-click the bookmark to connect.",
   ]),
   P("Upload", h3),
   steps([
-    f"Double-click {code('pesticide-data-raw')}, then {code('calpip')}.",
+    f"Cyberduck opens the {code('pesticide-data-raw')} bucket. Double-click {code('calpip')}.",
     "Drag the zip from your computer into the Cyberduck window. Wait until the transfer window says it's complete.",
   ]),
   box([P("<b>Stay in calpip/.</b> The other folders in this bucket hold inputs that every build uses. Only add or "
@@ -236,8 +237,8 @@ trouble = [
    "Send Dylan the link to the failed run. The live site isn't affected."),
   ("The CalPIP download link has expired.", "Submit the CalPIP query again."),
   ("Cyberduck can't connect, or says <i>Access Denied</i>.",
-   "Check that the connection type is <b>Amazon S3</b> and that the three values from Dylan were entered exactly, "
-   "with no extra spaces. If it still fails, ask Dylan to check the key."),
+   f"Check that the connection type is <b>Amazon S3</b>, that <b>Path</b> under More Options is {code('pesticide-data-raw')}, "
+   "and that the three values from Dylan were entered exactly, with no extra spaces. If it still fails, ask Dylan to check the key."),
   ("The site shows the wrong data after publishing.", "Run Publish data with the previous version (section 4, Undoing a publish)."),
 ]
 table = Table([[P("<b>Problem</b>", cell), P("<b>What to do</b>", cell)]] + [[P(a, cell), P(b, cell)] for a, b in trouble],

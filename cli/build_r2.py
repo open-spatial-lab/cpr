@@ -39,6 +39,7 @@ def geos(data_dir):
   }
 
 
+# the FE takes max(prd) per CELL, so changing this grouping is a format change (RUNBOOK.md: Changing the file format)
 CELL = "geo, county_cd, monthyear, usetype, aerial_ground, site_code, prodno"
 PARQUET = "(format parquet, compression zstd, row_group_size 122880)"
 
@@ -88,7 +89,9 @@ def main(data_dir=DATA_DIR):
     to '{out}/lookup/chem_attrs.parquet' {PARQUET}""")
   # the Build data workflow adds the version; Publish data makes it /manifest.json, which the FE reads at startup
   start, end = con.sql("select min(monthyear)[1:4]::int, max(monthyear)[1:4]::int from base").fetchone()
-  # format: bump when the layout or columns change, so the FE can refuse builds it doesn't understand
+  # format: bump only for changes the live explorer can't read (renamed, removed or retyped files or columns, a new
+  # CELL). Additive changes keep it. The explorer refuses other formats, and Publish data refuses a format change
+  # unless asked, so ship explorer support first (RUNBOOK.md: Changing the file format).
   (out / "manifest.json").write_text(json.dumps({"format": 1, "start_year": start, "end_year": end}))
 
 

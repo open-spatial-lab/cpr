@@ -20,9 +20,10 @@ Each build is an immutable folder (`v<date>-<time>/`) in the `pesticide-data` bu
   - `calpip/`: CalPIP zips, plus `calpip_<year>.parquet` for older years whose zips are gone
   - `pur/meta/`: `chemical.txt`, `product.txt`, `site.txt`, `AI Cat Data.xlsx`, `Restricted Pesticides.xlsx`. Names for codes newer than the `.txt` tables come from the CalPIP exports.
   - `census_data/ca-county-dpr-xwalk.csv`: DPR county codes to FIPS
-  - `census_geos/crosswalks/*.parquet`, `output/ca-*-demography.parquet`: static geography, rebuilt only when boundaries or ACS data change (`cli download_geo`, `intersect`, `output`)
-- `pesticide-data`: what the site reads, public through a custom domain. Only CI (and admins) write here.
-  - `v*/`: builds, immutable. `manifest.json`: the live one. `preview.json`: the latest build. `duckdb-wasm/`: the browser query engine.
+  - `census_geos/crosswalks/*.parquet`, `output/ca-*-demography.parquet`: static geography, rebuilt only when boundaries or ACS data change (`cli download_geo`, `intersect`, `output`). Those steps also read the rest of `census_data/`, `census_geos/` and `geo/`.
+  - `reference/`: old files that no code reads, kept for reference
+- `pesticide-data`: what the site reads, public at `https://pesticide.cdn.uchicago-dsi.org`. Only CI (and admins) write here.
+  - `v*/`: builds, immutable. `manifest.json`: the live one. `preview.json`: the latest build. `duckdb-wasm/`: the browser query engine, uploaded by the explorer repo. Never delete `v1/`: the explorer's parity check is pinned to it.
 
 **GitHub settings:** a `data` environment limited to `main` holds the secrets `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (an R2 token with read and write on both buckets). Variables: `R2_BUCKET`, `R2_RAW_BUCKET` and `SITE_URL` (the explorer's URL, used for the preview link). See [RUNBOOK.md](RUNBOOK.md).
 

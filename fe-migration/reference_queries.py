@@ -1,5 +1,6 @@
 # Reference implementation of every FE data query, as DuckDB SQL over the files from cli/build_r2.py.
-# Port these builders to TypeScript; this script checks them against fixtures.json (live nectr API snapshots).
+# The explorer's src/utils/queries.ts is a TypeScript port of these builders. This script checks that a build still
+# answers them as the old API did, against fixtures.json (live nectr API snapshots).
 #   python fe-migration/reference_queries.py data/r2                      # local build
 #   python fe-migration/reference_queries.py https://<r2-public-host>/v1  # what's on R2 (needs CORS + range support)
 import json, re, sys
@@ -67,18 +68,18 @@ def map_query(geo, p):
 
 
 def timeseries_query(series, p):
-  """statewide monthly series from the county tables; `county` filter narrows it"""
+  """statewide monthly series from the county tables; `county` filter narrows it.
+  Ordered by month: the FE's infillTimeseries zero-fills gaps by walking the rows in date order."""
   if series == "product":
-    return f"select monthyear, prodno, round(chm, 2) lbs_chm_used, round(prd, 2) lbs_prd_used from ({use_by('county', p, 'monthyear, prodno')})"
+    return f"select monthyear, prodno, round(chm, 2) lbs_chm_used, round(prd, 2) lbs_prd_used from ({use_by('county', p, 'monthyear, prodno')}) order by monthyear, prodno"
   if series == "ai":
-    return f"select monthyear, chem_code, round(chm, 2) lbs_chm_used from ({use_by('county', p, 'monthyear, chem_code')})"
-  if series == "usetype":
-    group, name, keep = "a.ai_type_ID", "ai_type", "true"
-  else:  # class: a chemical in several selected classes counts toward each
-    group, name, keep = "unnest(string_split(a.major_category, '|'))", "ai_class", f"ai_class in ({lit(p.get('category', ''))})"
-  return f"""select monthyear, {name}, round(sum(chm), 2) lbs_chm_used from (
-      select monthyear, {group} {name}, chm from ({use_by('county', p, 'monthyear, chem_code')}) u join {ATTRS} a using (chem_code)
-    ) where {keep} group by all"""
+    return f"select monthyear, chem_code, round(chm, 2) lbs_chm_used from ({use_by('county', p, 'monthyear, chem_code')}) order by monthyear, chem_code"
+  # class keys are each chemical's pipe-joined classes ('INO|FUM'), as nectr returned them. The FE splits them into the
+  # selected classes and their combinations, so a chemical in two selected classes is counted once, not in each.
+  col, name = ("ai_type_ID", "ai_type") if series == "usetype" else ("major_category", "ai_class")
+  return f"""select monthyear, a.{col} {name}, round(sum(chm), 2) lbs_chm_used
+    from ({use_by('county', p, 'monthyear, chem_code')}) u join {ATTRS} a using (chem_code)
+    group by all order by monthyear, {name}"""
 
 
 SERIES_KEY = {"class": "ai_class", "usetype": "ai_type", "ai": "chem_code", "product": "prodno"}

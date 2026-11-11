@@ -1,13 +1,16 @@
-# Runs build_r2 on a tiny synthetic dataset and checks the numbers behind the site. No data needed, under a second.
+# Runs build_r2 on a tiny synthetic dataset and checks the numbers and lookups behind the site, then checks how
+# parse_meta names codes the PUR tables don't have yet. No data needed, under a second.
 #   python3 cli/check_build.py
 import json
 import sys
 import tempfile
 from pathlib import Path
 import duckdb
+import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent))
 import build_r2
+import parse_meta
 
 with tempfile.TemporaryDirectory() as tmp:
   d = Path(tmp)
@@ -72,6 +75,44 @@ with tempfile.TemporaryDirectory() as tmp:
   assert geo.fetchall() == [("06001", "Somewhere", 1.0) + (1.0,) * 16]
   assert {str(t) for t in geo.types[2:]} == {"DOUBLE"}, geo.types
   assert json.loads((r2 / "manifest.json").read_text()) == {"format": 1, "start_year": 2022, "end_year": 2023}
-  assert json.loads((r2 / "lookup/counties.json").read_text()) == [{"Name": "Alameda County", "CountyCode": "1", "FIPS": "06001"}]
+  # every lookup the explorer reads, with v1's keys and types: it picks each option's value and label by key name
+  lookup = lambda name: json.loads((r2 / f"lookup/{name}.json").read_text())
+  assert lookup("counties") == [{"Name": "Alameda County", "CountyCode": "1", "FIPS": "06001"}]
+  assert lookup("chemicals") == [{"chem_code": "a", "chem_name": "A", "yearly_average": 1.0}]
+  assert lookup("sites") == [{"site_code": "100", "site_name": "S", "yearly_average": 1.0}]
+  assert lookup("products") == [{"product_code": "5", "product_name": "P", "yearly_average": 1.0}]
+  assert lookup("chemical_classes") == [{"label": "Class", "id": "C"}]
+  assert lookup("health") == [{"label": "Health", "id": "H"}]
+  assert lookup("use_types") == [{"ai_type_ID": 0, "ai_type": "Type"}]
+  # what the class, use type and health filters join on
+  attrs = con.sql(f"select * from '{r2}/lookup/chem_attrs.parquet'")
+  assert list(zip(attrs.columns, map(str, attrs.types))) == [
+    ("chem_code", "VARCHAR"), ("major_category", "VARCHAR"), ("ai_type_ID", "VARCHAR"), ("health", "VARCHAR")]
+  assert attrs.fetchall() == [("a", "C", "0", "H")]
+
+# parse_meta: a code the PUR tables don't have yet is named from the CalPIP exports (the newest year's name wins), old
+# float-style codes ('78.0') match their cleaned form, and junk codes, which clean to '0', get no entry
+with tempfile.TemporaryDirectory() as tmp:
+  d = Path(tmp)
+  (d / "calpip").mkdir()
+  (d / "pur/meta").mkdir(parents=True)
+  parse_meta.DATA_DIR, parse_meta.pur_meta_dir = d, d / "pur/meta"
+  cols = "YEAR, CHEMICAL_CODE, CHEMICAL_NAME, SITE_CODE, SITE_NAME, PRODUCT_NUMBER, PRODUCT_NAME"
+  duckdb.sql(f"""copy (select * from (values ('2023', '3551', 'CHEM A', '10', 'SITE TEN', '5', 'PROD FIVE'),
+      ('2023', '3551', 'CHEM A', '77', 'NEW SITE', '999', 'NEW NAME'), ('2023', 'GA', 'JUNK', 'GA', 'JUNK', 'GA', 'JUNK'))
+    t({cols})) to '{d}/calpip/calpip_2023.parquet'""")
+  duckdb.sql(f"""copy (select * from (values ('2022.0', '3551.0', 'CHEM A', '78.0', 'OLD SITE', '999.0', 'OLD NAME'))
+    t({cols})) to '{d}/calpip/calpip_2022.parquet'""")
+  (d / "pur/meta/chemical.txt").write_text("chem_code,chemname\n3551,CHEM A TABLE\n")
+  (d / "pur/meta/site.txt").write_text("site_code,site_name\n10,SITE TEN TABLE\n")
+  (d / "pur/meta/product.txt").write_text("prodno,product_name\n5,PROD FIVE TABLE\n")
+  # the codes calpip_full uses, which is what parse_meta keeps
+  used = pd.DataFrame({"chem_code": ["3551", "3551", "0"], "site_code": ["10", "77", "78"], "prodno": ["5", "999", "0"]})
+  names = {cfg["name"]: parse_meta.read_pur_meta(cfg, used).values.tolist() for cfg in parse_meta.PUR_META_FILES}
+  assert names == {
+    "chemicals": [["3551", "CHEM A TABLE"]],
+    "sites": [["77", "NEW SITE"], ["78", "OLD SITE"], ["10", "SITE TEN TABLE"]],
+    "products": [["999", "NEW NAME"], ["5", "PROD FIVE TABLE"]],
+  }, names
 
 print("build ok")

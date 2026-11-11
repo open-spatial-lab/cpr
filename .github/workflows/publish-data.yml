@@ -9,6 +9,10 @@ on:
       version:
         description: Version to publish, e.g. v20270115-0930. Blank = the latest build.
         required: false
+      format_change:
+        description: Allow a file format change. Only tick this once the explorer reads the new format (RUNBOOK.md).
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -30,6 +34,7 @@ jobs:
       AWS_ENDPOINT_URL: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
       BUCKET: s3://${{ vars.R2_BUCKET }}
       VERSION: ${{ inputs.version }}
+      FORMAT_CHANGE: ${{ inputs.format_change }}
     steps:
       - name: Publish
         run: |
@@ -44,7 +49,23 @@ jobs:
           if ! aws s3 cp "$SRC" manifest.json --only-show-errors; then
             echo "::error::No build found at $SRC"; exit 1
           fi
-          PREVIOUS=$(aws s3 cp "$BUCKET/manifest.json" - 2>/dev/null | jq -r '.version // empty' || true)
+          if ! NEW_FORMAT=$(jq -er .format manifest.json) || ! jq -er .version manifest.json >/dev/null; then
+            echo "::error::$SRC isn't a build manifest"; exit 1
+          fi
+          PREVIOUS="" LIVE_FORMAT=""
+          if aws s3 cp "$BUCKET/manifest.json" live.json --only-show-errors; then
+            PREVIOUS=$(jq -r '.version // empty' live.json || true)
+            LIVE_FORMAT=$(jq -r '.format // empty' live.json || true)
+          fi
+          # the live explorer refuses formats it wasn't written for, so a format change would take the site down
+          if [ "$NEW_FORMAT" != "$LIVE_FORMAT" ] && [ "$FORMAT_CHANGE" != "true" ]; then
+            if [ -z "$LIVE_FORMAT" ]; then
+              echo "::error::Couldn't read the live site's file format from manifest.json (see the error above). To publish anyway, tick 'Allow a file format change'."
+            else
+              echo "::error::$(jq -r .version manifest.json) has file format $NEW_FORMAT, but the live site reads format $LIVE_FORMAT. Publishing it would break the site until the explorer supports it: see 'Changing the file format' in RUNBOOK.md."
+            fi
+            exit 1
+          fi
           aws s3 cp manifest.json "$BUCKET/manifest.json" --content-type application/json --cache-control no-cache --only-show-errors
           {
             echo "## Published \`$(jq -r .version manifest.json)\`"
