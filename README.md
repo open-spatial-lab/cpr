@@ -6,8 +6,6 @@ Data pipeline for [cpr-explorer-v2](https://github.com/dsi-rse/cpr-explorer-v2).
 
 Step-by-step guide with screenshots: [docs/updating-the-data.pdf](docs/updating-the-data.pdf) (regenerate it with `docs/guide/make_guide.py` when the steps change). Setup, the front-end cutover and maintenance: [RUNBOOK.md](RUNBOOK.md).
 
-> **Transition:** until the explorer reads from R2 (see the runbook), Publish data doesn't change the live site, which still reads nectr. The old AWS path, **Actions → Run AWS Batch Job (old pipeline)**, still updates it.
-
 1. Request a year's records from [CalPIP](https://calpip.cdpr.ca.gov) and download the zip.
 2. Upload the zip to `calpip/` in the `pesticide-data-raw` R2 bucket with Cyberduck and an uploader key. A zip for a year that's already there replaces it, which is how you re-pull a year.
 3. In GitHub, go to **Actions → Build data → Run workflow**. It takes about 5 minutes and doesn't touch the live site. The run's summary page has the new version name, yearly totals next to the live site's, any chemicals missing from PAN's category sheet, and a preview link (`<site>?preview`).

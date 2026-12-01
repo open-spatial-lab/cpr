@@ -11,17 +11,17 @@ For developers. The step-by-step guide for people adding data is [docs/updating-
 
 **GitHub:** the workflows' secrets live in a `data` environment that only runs from `main`, and changes to `main` need an approving review from someone else. Without that review rule, anyone with Write or Maintain (needed to start workflows) could open a pull request that adds a workflow using `environment: data`, merge it themselves, and read the CI key, which can change `duckdb-wasm/`, the code every visitor runs.
 
-## State on 2026-11-11
+## State on 2026-12-01
 
 - [x] `pesticide-data` holds `v1/` (it matches the local build; `reference_queries.py` passes all 31 cases reading it from R2), the explorer's DuckDB runtime in `duckdb-wasm/`, and `manifest.json` / `preview.json` / `v1/manifest.json` pointing at `v1`. `v1/` has immutable cache headers.
 - [x] A rehearsal of Build data against R2 worked: the workflow's own download filters, then the build. It showed 0.00% for every year against `v1`.
 - [x] The custom domain `https://pesticide.cdn.uchicago-dsi.org` serves `pesticide-data`, with CORS open to any origin (steps 1 and 2).
 - [ ] `pesticide-data-raw` doesn't exist yet. The inputs are temporarily in `pesticide-data/raw/` and at its root, so until step 3 they are public at the custom domain (for example `/raw/pur/meta/AI%20Cat%20Data.xlsx`).
-- [x] GitHub (2026-10-08):
-  - the `data` environment exists, deployable from `main` only;
-  - `main` requires a pull request;
-  - the variables `R2_BUCKET` and `R2_RAW_BUCKET` are set.
-- [ ] `main` requires no approvals yet, so the `data` secrets are only as safe as every account with Write or Maintain (`AOPAN` has Maintain). Set the review rule in step 6 before adding secrets to `data` or giving anyone Write.
+- [x] GitHub:
+  - the `data` environment exists, deployable from `main` only (2026-10-08);
+  - `main` requires a pull request with 1 approval, including approval of the most recent push (2026-12-01);
+  - the variables `R2_BUCKET` and `R2_RAW_BUCKET` are set (2026-10-08).
+- [x] The explorer reads from R2: dsi-rse/cpr-explorer-v2#17 went live at https://pesticideinfo.uchicago-dsi.org on 2026-12-01, so Publish data now changes the live site.
 - [ ] The `data` environment has no secrets yet. Add the CI key's `R2_*` (step 5). The old `AWS_*`/`BATCH_*` are still repo-level, so any branch workflow can read them until someone re-enters them in `data` and deletes the repo copies.
 - [ ] Keys. See step 5.
 
@@ -66,24 +66,24 @@ The commands use rclone with a remote named `r2` (`rclone config`: type `s3`, pr
    - **CI:** Object Read & Write on both buckets. It goes into the `data` environment (step 6).
    - **Uploaders (PAN):** Object Read & Write on **`pesticide-data-raw` only**, one token per person so each can be revoked alone. Send them three values: Server (`<account id>.r2.cloudflarestorage.com`), Access Key ID and Secret Access Key. A token limited to one bucket can't list the account's buckets, so the guide has them enter `pesticide-data-raw` as the connection's Path (Cyberduck: Open Connection → More Options → Path). Before sending the first keys out, connect once with a real uploader token by following the guide, and upload and delete a test file in `calpip/`.
    - **Admins:** use your own keys for rclone. Never hand an uploader a key that reaches `pesticide-data`.
-6. **GitHub** (open-spatial-lab/cpr; the environment, the pull-request rule on `main` and the bucket variables were done 2026-10-08, the approval rule not yet):
+6. **GitHub** (open-spatial-lab/cpr; the environment and bucket variables were done 2026-10-08, the approval rule 2026-12-01):
    - Under Settings → Environments, create `data` and set Deployment branches to **Selected branches** with the rule `main`. Add the secrets `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` there.
    - Move the old pipeline's `AWS_*` and `BATCH_*` secrets into `data` too, then delete the repo-level copies. Until then, any workflow on any branch can read them.
-   - Variables (not secret, repo level is fine): `R2_BUCKET=pesticide-data`, `R2_RAW_BUCKET=pesticide-data-raw`. Set `SITE_URL` only after the FE cutover, so Build summaries don't link to a preview the old site can't show.
+   - Variables (not secret, repo level is fine): `R2_BUCKET=pesticide-data`, `R2_RAW_BUCKET=pesticide-data-raw`. `SITE_URL=https://pesticideinfo.uchicago-dsi.org/`, the page the explorer runs on: Build summaries link to `$SITE_URL?preview`, so it must not already contain a `?`.
    - Under Settings → Branches, protect `main`: require a pull request before merging, with **at least 1 approval** and **Require approval of the most recent reviewable push**, so nobody can merge a workflow change alone. Admins can still bypass. Do this before adding secrets to `data` or giving anyone Write.
    - Under Settings → Actions → General, check that **Allow GitHub Actions to create and approve pull requests** is off. It was off for this repo on 2026-12-01; the organization can also turn it on. If it's on, a workflow could approve its own pull request and get around the review rule.
    - Give uploaders the Write role so they can start the workflows, which all run from `main`.
-7. **Guide details.** Put the explorer URL into `docs/guide/make_guide.py`, which has a blank for it now, and regenerate (see Routine work).
+7. **Guide details** (done 2026-12-01). The explorer URL is in `docs/guide/make_guide.py`; regenerate the PDF when it changes (see Routine work).
 8. **Smoke test after merge.** The Run workflow button only appears for workflows on `main`. Run **Build data**:
    - `Check the pipeline logic` should pass;
    - the summary should show every year at 0.00% against `v1`, and no chemicals missing categories.
 
-   Don't publish it until the FE has switched over. It differs from `v1` only in township IDs (the fix in PR #2) and in the 24 products and 3 sites now named in the lookups.
+   It differs from `v1` only in township IDs (the fix in PR #2) and in the 24 products and 3 sites now named in the lookups. Publishing it puts those on the live site.
 
-## Front-end cutover (cpr-explorer-v2)
+## Front-end cutover (cpr-explorer-v2), done 2026-12-01
 
 1. [dsi-rse/cpr-explorer-v2#17](https://github.com/dsi-rse/cpr-explorer-v2/pull/17) implements [fe-migration/PLAN.md](fe-migration/PLAN.md). The explorer reads `manifest.json` (or `preview.json` with `?preview`) from `https://pesticide.cdn.uchicago-dsi.org`, refuses any `format` but 1, and its `pnpm parity` passes against `/v1`.
-2. Merge and deploy it. It needs no build variable, because the data host is the default in its `src/manifest.ts`.
+2. Merge and deploy it. It needs no build variable, because the data host is the default in its `src/manifest.ts`. Cloudflare Workers Builds deploys the explorer's `main` to https://pesticideinfo.uchicago-dsi.org.
 3. Check the live site and `<site>?preview`, then set the `SITE_URL` variable in this repo.
 4. From then on, data updates are Build data, then Publish data, with no FE deploys. Remove the "Until the switch-over" box from the guide and the transition note from the README.
 
