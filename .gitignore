@@ -11,3 +11,4 @@ data/geo/COUNTY_2019*
 _data
 __pycache__
 files_to_remove.txt
+.DS_Store
