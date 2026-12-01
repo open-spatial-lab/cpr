@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as d:
             mtime=2, member="it's 2024.txt")
   # a line break inside a field splits that record in two (the 2021 export has one). It must not crash; the first
   # half keeps its date, the shifted second half has no parseable month and is dropped
-  write_zip(Path(d, "split.zip"), [{**row, "YEAR": "2025", "DATE": "01-MAR-25", "ADJUVANT": "SPLIT\nRECORD"}], mtime=3)
+  write_zip(Path(d, "split.zip"), [{**row, "YEAR": "2025", "DATE": "01-MAR-25", "COMTRS": "SPLIT\nRECORD"}], mtime=3)
   # years left by the old pandas version: 'nan' for missing, codes as floats; HM and SBM meridians; a 'nan' DATE
   for year, date, comtrs in [("2017", "01-DEC-17", "27S12S12E05"), ("2018", "15-JUN-18", "12H05N01E10")]:
     con.sql(f"""copy (select * from (values ('{year}', '{date}', '{comtrs}'), ('{year}', 'nan', '{comtrs}'))
@@ -46,14 +46,14 @@ with tempfile.TemporaryDirectory() as d:
   cc.convert_zips(con)
   cc.build_full(con)
   got = con.sql(f"select * from '{d}/calpip_full.parquet' order by monthyear, use_number").fetchall()
-  # adjuvant, comtrs, lbs_chm_used, aerial_ground, usetype, amount_planted, chem_code, county_cd, lbs_prd_used,
+  # comtrs, lbs_chm_used, aerial_ground, usetype, amount_planted, chem_code, county_cd, lbs_prd_used,
   # prodchem_pct, prodno, site_code, use_number, MeridianTownshipRange, monthyear
   assert got == [
-    (None, "27S12S12E05", 0.0, None, None, 0.0, "3551", "1", 5.0, 0.0, "0", "0", None, "SBM T12S R12E", "2017-12"),
-    (None, "12H05N01E10", 0.0, None, None, 0.0, "3551", "1", 5.0, 0.0, "0", "0", None, "HM T05N R01E", "2018-06"),
-    (None, "34M03N03E01", 3.0, "G", "AG", 0.0, "3551", "34", 10.0, 25.5, "12345", "29111", "7", "MDM T03N R03E", "2024-02"),
-    (None, "34M03N03E01", 2.5, "G", "AG", 0.0, "3551", "34", 10.0, 25.5, "0", "0", "9", "MDM T03N R03E", "2024-02"),
-    ("SPLIT", None, 0.0, None, None, 0.0, "0", "0", 0.0, 0.0, "0", "0", None, None, "2025-03"),
+    ("27S12S12E05", 0.0, None, None, 0.0, "3551", "1", 5.0, 0.0, "0", "0", None, "SBM T12S R12E", "2017-12"),
+    ("12H05N01E10", 0.0, None, None, 0.0, "3551", "1", 5.0, 0.0, "0", "0", None, "HM T05N R01E", "2018-06"),
+    ("34M03N03E01", 3.0, "G", "AG", 0.0, "3551", "34", 10.0, 25.5, "12345", "29111", "7", "MDM T03N R03E", "2024-02"),
+    ("34M03N03E01", 2.5, "G", "AG", 0.0, "3551", "34", 10.0, 25.5, "0", "0", "9", "MDM T03N R03E", "2024-02"),
+    ("SPLIT", 0.0, None, None, 0.0, "0", "0", 0.0, 0.0, "0", "0", None, None, "2025-03"),
   ], got
   # a summarized export is rejected with the missing columns named
   write_zip(Path(d, "summarized.zip"), [row], cols=[c for c in cc.REQUIRED if c != "USE_NUMBER"])
