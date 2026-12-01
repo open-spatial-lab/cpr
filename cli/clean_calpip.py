@@ -68,7 +68,9 @@ def build_full(con):
   con.sql(f"""copy (select * from (select
       {text('ADJUVANT')} adjuvant,
       {text('COMTRS')} comtrs,
-      {num('POUNDS_CHEMICAL_APPLIED')} lbs_chm_used,
+      -- CalPIP rounds POUNDS_CHEMICAL_APPLIED to whole pounds since Version 2026.01 (39% of 2023 rows became 0).
+      -- DPR computes it as product lbs x percent, which matches every older export exactly, so compute it here.
+      {num('POUNDS_PRODUCT_APPLIED')} * {num('PRODUCT_CHEMICAL_PERCENT')} / 100 lbs_chm_used,
       {text('AERIAL_GROUND_INDICATOR')} aerial_ground,
       {text('AG_NONAG')} usetype,
       {num('AMOUNT_PLANTED')} amount_planted,

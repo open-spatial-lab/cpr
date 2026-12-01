@@ -142,7 +142,8 @@ story = [
                        "empty."]), shot("calpip-year.jpg")]),
   Spacer(1, 8),
   KeepTogether([steps(["Click <b>Format Output</b> in the navigation menu. Make sure <b>Summarize the Data</b> is "
-                       "<b>not</b> checked, and keep all output columns selected. The build checks for the columns "
+                       "<b>not</b> checked. CalPIP selects only 12 columns at first: click <b>Add All</b> under "
+                       "<b>Available Data Columns</b> so every column is selected. The build checks for the columns "
                        "it needs and will say if any are missing."], start=2), shot("calpip-summarize.jpg")]),
   Spacer(1, 8),
   KeepTogether([steps(["Under <b>Output File Format/Type</b>, keep <b>Tab-delimited text (default)</b> checked and "
