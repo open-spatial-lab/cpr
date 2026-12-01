@@ -11,7 +11,7 @@ import duckdb
 CALPIP_DIR = Path(__file__).resolve().parent.parent / "data" / "calpip"
 MONTHS = "['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']"
 REQUIRED = [
-  "YEAR", "DATE", "COMTRS", "AERIAL_GROUND_INDICATOR", "AG_NONAG", "AMOUNT_PLANTED", "CHEMICAL_CODE",
+  "YEAR", "DATE", "ADJUVANT", "COMTRS", "AERIAL_GROUND_INDICATOR", "AG_NONAG", "AMOUNT_PLANTED", "CHEMICAL_CODE",
   "COUNTY_CODE", "POUNDS_CHEMICAL_APPLIED", "POUNDS_PRODUCT_APPLIED", "PRODUCT_CHEMICAL_PERCENT", "PRODUCT_NUMBER",
   "SITE_CODE", "USE_NUMBER",
 ]
@@ -66,8 +66,11 @@ def build_full(con):
   # Rows whose DATE doesn't parse (blank, 'nan', or the shifted half of a record split by a line break) can't be
   # placed in any month, so no query could reach them; drop them here instead of carrying a null month along.
   con.sql(f"""copy (select * from (select
+      {text('ADJUVANT')} adjuvant,
       {text('COMTRS')} comtrs,
-      {num('POUNDS_CHEMICAL_APPLIED')} lbs_chm_used,
+      -- CalPIP rounds POUNDS_CHEMICAL_APPLIED to whole pounds since Version 2026.01 (39% of 2023 rows became 0).
+      -- DPR computes it as product lbs x percent, which matches every older export exactly, so compute it here.
+      {num('POUNDS_PRODUCT_APPLIED')} * {num('PRODUCT_CHEMICAL_PERCENT')} / 100 lbs_chm_used,
       {text('AERIAL_GROUND_INDICATOR')} aerial_ground,
       {text('AG_NONAG')} usetype,
       {num('AMOUNT_PLANTED')} amount_planted,
