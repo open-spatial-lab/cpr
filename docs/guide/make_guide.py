@@ -93,7 +93,7 @@ def link(url, text=None):
 
 story = [
   P("People and Pesticide Explorer:<br/>Updating the Data", h1),
-  P("Prepared by: Dylan Halpern, UChicago DSI<br/>Prepared for: Andrew Olsen, PAN<br/>Last updated: October 8, 2026", small),
+  P("Prepared by: Dylan Halpern, UChicago DSI<br/>Prepared for: Andrew Olsen, PAN<br/>Last updated: December 1, 2026", small),
   Spacer(1, 6),
   P("This guide replaces the March 2025 version. The explorer's data moved from Amazon Web Services (AWS) to "
     "Cloudflare R2 and GitHub Actions. Requesting data from CalPIP hasn't changed."),
@@ -108,10 +108,6 @@ story = [
   flow_diagram(),
   Spacer(1, 4),
   P("Nothing changes on the live site until step 4, and step 4 can be undone at any time."),
-  box([P("<b>Until the switch-over.</b> The explorer is moving to this new data system. Until Dylan confirms the switch "
-         "is done, Publish data doesn't change what the live explorer shows, so check with Dylan before updating data.")],
-      tint=WARN_TINT, edge=colors.HexColor("#c9a227")),
-  Spacer(1, 6),
   box([
     P("<b>Before you start</b>", h3),
     bullets([
@@ -121,7 +117,7 @@ story = [
       "<b>A GitHub account</b> with permission to run Actions in the <b>open-spatial-lab/cpr</b> repository. Dylan can "
       "add you.",
     ]),
-    P(f"Upload bucket: {code('pesticide-data-raw')}<br/>Explorer website: ______________________________"),
+    P(f"Upload bucket: {code('pesticide-data-raw')}<br/>Explorer website: {link('https://pesticideinfo.uchicago-dsi.org', 'pesticideinfo.uchicago-dsi.org')}"),
   ]),
   P("Key terms", h3),
   bullets([
