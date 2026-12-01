@@ -28,8 +28,11 @@ with tempfile.TemporaryDirectory() as d:
   cc.CALPIP_DIR = Path(d)
   con = duckdb.connect()
   write_zip(Path(d, "old.zip"), [row], mtime=1)
-  # same year uploaded later wins; its entry name has a quote, which must not reach the SQL; a blank DATE is dropped
-  write_zip(Path(d, "new.zip"), [{**row, "POUNDS_CHEMICAL_APPLIED": "3"}, {**row, "DATE": "", "USE_NUMBER": "8"}],
+  # same year uploaded later wins; its entry name has a quote, which must not reach the SQL; a blank DATE is dropped.
+  # One row has real site and product codes (a float-style product number), so the two columns can't be swapped;
+  # another keeps the junk ones, which clean to '0'
+  write_zip(Path(d, "new.zip"), [{**row, "POUNDS_CHEMICAL_APPLIED": "3", "SITE_CODE": "29111", "PRODUCT_NUMBER": "12345.0"},
+                                 {**row, "USE_NUMBER": "9"}, {**row, "DATE": "", "USE_NUMBER": "8"}],
             mtime=2, member="it's 2024.txt")
   # a line break inside a field splits that record in two (the 2021 export has one). It must not crash; the first
   # half keeps its date, the shifted second half has no parseable month and is dropped
@@ -42,13 +45,14 @@ with tempfile.TemporaryDirectory() as d:
       to '{d}/calpip_{year}.parquet'""")
   cc.convert_zips(con)
   cc.build_full(con)
-  got = con.sql(f"select * from '{d}/calpip_full.parquet' order by monthyear").fetchall()
+  got = con.sql(f"select * from '{d}/calpip_full.parquet' order by monthyear, use_number").fetchall()
   # adjuvant, comtrs, lbs_chm_used, aerial_ground, usetype, amount_planted, chem_code, county_cd, lbs_prd_used,
   # prodchem_pct, prodno, site_code, use_number, MeridianTownshipRange, monthyear
   assert got == [
     (None, "27S12S12E05", 0.0, None, None, 0.0, "3551", "1", 5.0, 0.0, "0", "0", None, "SBM T12S R12E", "2017-12"),
     (None, "12H05N01E10", 0.0, None, None, 0.0, "3551", "1", 5.0, 0.0, "0", "0", None, "HM T05N R01E", "2018-06"),
-    (None, "34M03N03E01", 3.0, "G", "AG", 0.0, "3551", "34", 10.0, 25.5, "0", "0", "7", "MDM T03N R03E", "2024-02"),
+    (None, "34M03N03E01", 3.0, "G", "AG", 0.0, "3551", "34", 10.0, 25.5, "12345", "29111", "7", "MDM T03N R03E", "2024-02"),
+    (None, "34M03N03E01", 2.5, "G", "AG", 0.0, "3551", "34", 10.0, 25.5, "0", "0", "9", "MDM T03N R03E", "2024-02"),
     ("SPLIT", None, 0.0, None, None, 0.0, "0", "0", 0.0, 0.0, "0", "0", None, None, "2025-03"),
   ], got
   # a summarized export is rejected with the missing columns named

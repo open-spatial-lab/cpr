@@ -44,12 +44,15 @@ The commands use rclone with a remote named `r2` (`rclone config`: type `s3`, pr
      rclone copy r2:pesticide-data r2:pesticide-data-raw --ignore-existing --include "/{census_data,census_geos,geo,output}/**"
      rclone copy r2:pesticide-data r2:pesticide-data-raw/reference --include "/{community vars,legacy,live,meta,pur,sections}/**" --include "/R13494891_SL050.csv"
      ```
-   - Before deleting anything, check that every file has a copy. Each check must report 0 files missing; if one doesn't, copy those files over first. Differences are expected where `raw/` had its own, newer copy of a file.
+   - Before deleting anything, check that every file has a copy. Each check writes the files missing from the new bucket to a `missing-*.txt` list. It also reports differences, which are expected where `raw/` had its own, newer copy of a file. `calpip_full.parquet` is left out: `cli clean` rebuilds it, and it doesn't belong in the uploaders' folder.
      ```bash
-     rclone check r2:pesticide-data/raw r2:pesticide-data-raw --one-way
-     for d in calpip census_data census_geos geo output; do rclone check "r2:pesticide-data/$d" "r2:pesticide-data-raw/$d" --one-way; done
-     for d in "community vars" legacy live meta pur sections; do rclone check "r2:pesticide-data/$d" "r2:pesticide-data-raw/reference/$d" --one-way; done
+     rclone check r2:pesticide-data/raw r2:pesticide-data-raw --one-way --missing-on-dst missing-raw.txt
+     for d in calpip census_data census_geos geo output; do rclone check "r2:pesticide-data/$d" "r2:pesticide-data-raw/$d" --one-way --exclude "/calpip_full.parquet" --missing-on-dst "missing-$d.txt"; done
+     for d in "community vars" legacy live meta pur sections; do rclone check "r2:pesticide-data/$d" "r2:pesticide-data-raw/reference/$d" --one-way --missing-on-dst "missing-ref-${d// /-}.txt"; done
+     rclone check r2:pesticide-data r2:pesticide-data-raw/reference --one-way --include "/R13494891_SL050.csv" --missing-on-dst missing-root.txt
+     cat missing-*.txt   # must print nothing
      ```
+     If a list isn't empty, find out why before copying anything. `calpip/` must hold only the current zip or `calpip_<year>.parquet` for each year: Build data reads every zip there, so an old zip copied in would replace a newer export.
    - Then remove the inputs from the public bucket. List first, delete second:
      ```bash
      rclone lsf r2:pesticide-data --max-depth 1
@@ -68,6 +71,7 @@ The commands use rclone with a remote named `r2` (`rclone config`: type `s3`, pr
    - Move the old pipeline's `AWS_*` and `BATCH_*` secrets into `data` too, then delete the repo-level copies. Until then, any workflow on any branch can read them.
    - Variables (not secret, repo level is fine): `R2_BUCKET=pesticide-data`, `R2_RAW_BUCKET=pesticide-data-raw`. Set `SITE_URL` only after the FE cutover, so Build summaries don't link to a preview the old site can't show.
    - Under Settings → Branches, protect `main`: require a pull request before merging, with **at least 1 approval** and **Require approval of the most recent reviewable push**, so nobody can merge a workflow change alone. Admins can still bypass. Do this before adding secrets to `data` or giving anyone Write.
+   - Under Settings → Actions → General, check that **Allow GitHub Actions to create and approve pull requests** is off. It was off for this repo on 2026-12-01; the organization can also turn it on. If it's on, a workflow could approve its own pull request and get around the review rule.
    - Give uploaders the Write role so they can start the workflows, which all run from `main`.
 7. **Guide details.** Put the explorer URL into `docs/guide/make_guide.py`, which has a blank for it now, and regenerate (see Routine work).
 8. **Smoke test after merge.** The Run workflow button only appears for workflows on `main`. Run **Build data**:

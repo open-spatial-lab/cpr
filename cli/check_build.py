@@ -18,14 +18,17 @@ with tempfile.TemporaryDirectory() as tmp:
     (d / sub).mkdir(parents=True)
   con = duckdb.connect()
   sec, twp = "01M01N01E01", "MDM T01N R01E"
-  # use 1 (2023) and use 2 share a cell, each with two AI rows; use 3 is non-ag (on a section, so a missing ag
-  # filter would show); use 1 (2022) matches use 1 (2023) in everything but the year, so the year must be in the key
+  # use 1 (2023) and use 2 share a cell, each with two AI rows. Use 2 reuses use 1's number, so only the rest of the
+  # use key (here, the product lbs) tells them apart. Use 3 is non-ag (on a section, so a missing ag filter would
+  # show), and use 4 matches it in everything but the use number, so the number must be in the key too. Use 1 (2022)
+  # matches use 1 (2023) in everything but the year, so the year must be in the key
   con.sql(f"""copy (select * from (values
       ('1', '1', '{sec}', '{twp}', '2023-05', 'AG', 'G', '100', '5', 'a', 2.0, 10.0),
       ('1', '1', '{sec}', '{twp}', '2023-05', 'AG', 'G', '100', '5', 'b', 3.0, 10.0),
-      ('2', '1', '{sec}', '{twp}', '2023-05', 'AG', 'G', '100', '5', 'a', 1.0, 4.0),
-      ('2', '1', '{sec}', '{twp}', '2023-05', 'AG', 'G', '100', '5', 'b', 1.0, 4.0),
+      ('1', '1', '{sec}', '{twp}', '2023-05', 'AG', 'G', '100', '5', 'a', 1.0, 4.0),
+      ('1', '1', '{sec}', '{twp}', '2023-05', 'AG', 'G', '100', '5', 'b', 1.0, 4.0),
       ('3', '1', '{sec}', '{twp}', '2023-06', 'NON-AG', null, '200', '7', 'a', 7.0, 7.0),
+      ('4', '1', '{sec}', '{twp}', '2023-06', 'NON-AG', null, '200', '7', 'a', 1.0, 7.0),
       ('1', '1', '{sec}', '{twp}', '2022-01', 'AG', 'A', '100', '6', 'a', 5.0, 10.0))
     t(use_number, county_cd, comtrs, MeridianTownshipRange, monthyear, usetype, aerial_ground, site_code, prodno,
       chem_code, lbs_chm_used, lbs_prd_used)) to '{d}/calpip/calpip_full.parquet'""")
@@ -57,11 +60,11 @@ with tempfile.TemporaryDirectory() as tmp:
   assert rows(f"select * from '{r2}/summary/county.parquet' order by monthyear") == [
     ("06001", "1", "2022-01", "AG", "A", 5.0, 10.0),
     ("06001", "1", "2023-05", "AG", "G", 7.0, 14.0),
-    ("06001", "1", "2023-06", "NON-AG", None, 7.0, 7.0)]
+    ("06001", "1", "2023-06", "NON-AG", None, 8.0, 14.0)]
   # use/: AI pounds per row; prd is the whole cell's product lbs on each AI row
   assert rows(f"select monthyear, prodno, chem_code, chm, prd from '{r2}/use/county.parquet' order by all") == [
     ("2022-01", "6", "a", 5.0, 10.0), ("2023-05", "5", "a", 3.0, 14.0), ("2023-05", "5", "b", 4.0, 14.0),
-    ("2023-06", "7", "a", 7.0, 7.0)]
+    ("2023-06", "7", "a", 8.0, 14.0)]
   # crosswalks split both pound columns by area; non-ag never reaches the non-county geographies
   assert rows(f"select geo, monthyear, chm, prd from '{r2}/summary/tract.parquet' order by all") == [
     ("t1", "2022-01", 1.25, 2.5), ("t1", "2023-05", 1.75, 3.5), ("t2", "2022-01", 3.75, 7.5), ("t2", "2023-05", 5.25, 10.5)]

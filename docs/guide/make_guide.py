@@ -214,13 +214,14 @@ story = [
   P("4. Publish the data", h2),
   steps([
     f"Open {link(PUBLISH_URL, 'the Publish data page')} (<b>Actions</b>, then <b>Publish data</b>).",
-    "Click <b>Run workflow</b>. In the <b>version</b> box, paste the version name from the Build data summary. If you "
-    "leave it empty, it publishes the most recent build. Click the green <b>Run workflow</b> button.",
+    "Click <b>Run workflow</b>. In the <b>Version to publish</b> box, paste the version name from the Build data "
+    "summary. If you leave it empty, it publishes the most recent build. Leave <b>Allow a file format change</b> "
+    "unticked. Click the green <b>Run workflow</b> button.",
     "It finishes in under a minute. Reload the explorer and it shows the new data. The website itself doesn't need "
     "to be rebuilt.",
   ]),
   box([P("<b>Undoing a publish.</b> The Publish data summary page names the version it replaced. To go back, run "
-         "Publish data again and type that version name into the <b>version</b> box. Every build is kept, so you can "
+         "Publish data again and type that version name into the <b>Version to publish</b> box. Every build is kept, so you can "
          "return to any of them.")]),
 
   P("Troubleshooting", h2),
@@ -239,6 +240,9 @@ trouble = [
   ("Cyberduck can't connect, or says <i>Access Denied</i>.",
    f"Check that the connection type is <b>Amazon S3</b>, that <b>Path</b> under More Options is {code('pesticide-data-raw')}, "
    "and that the three values from Dylan were entered exactly, with no extra spaces. If it still fails, ask Dylan to check the key."),
+  ("Publish data shows a red X.",
+   "The live site hasn't changed. Send Dylan the link to the failed run. If the error mentions the file format, "
+   "don't tick <b>Allow a file format change</b> to get past it: the explorer can't read that build yet."),
   ("The site shows the wrong data after publishing.", "Run Publish data with the previous version (section 4, Undoing a publish)."),
 ]
 table = Table([[P("<b>Problem</b>", cell), P("<b>What to do</b>", cell)]] + [[P(a, cell), P(b, cell)] for a, b in trouble],
