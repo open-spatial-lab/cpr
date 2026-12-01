@@ -13,17 +13,17 @@ For developers. The step-by-step guide for people adding data is [docs/updating-
 
 ## State on 2026-12-01
 
-- [x] `pesticide-data` holds `v1/` (it matches the local build; `reference_queries.py` passes all 31 cases reading it from R2), the explorer's DuckDB runtime in `duckdb-wasm/`, and `manifest.json` / `preview.json` / `v1/manifest.json` pointing at `v1`. `v1/` has immutable cache headers.
-- [x] A rehearsal of Build data against R2 worked: the workflow's own download filters, then the build. It showed 0.00% for every year against `v1`.
+- [x] `pesticide-data` holds `v1/` (it matches the local build; `reference_queries.py` passes all 31 cases reading it from R2), the explorer's DuckDB runtime in `duckdb-wasm/`, and the builds since. `v1/` has immutable cache headers.
+- [x] The first Build data run on GitHub (`v20261201-1622`, from `main` at the merge of PR #2) showed 0.00% for every year against `v1`. It was published on 2026-12-01, so `manifest.json` and `preview.json` point at it. It differs from `v1` only in township IDs (+182,696 lbs on townships) and in 24 products and 3 sites now named in the lookups. To go back, publish `v1`.
 - [x] The custom domain `https://pesticide.cdn.uchicago-dsi.org` serves `pesticide-data`, with CORS open to any origin (steps 1 and 2).
-- [ ] `pesticide-data-raw` doesn't exist yet. The inputs are temporarily in `pesticide-data/raw/` and at its root, so until step 3 they are public at the custom domain (for example `/raw/pur/meta/AI%20Cat%20Data.xlsx`).
+- [x] `pesticide-data-raw` holds the inputs, and they're gone from the public bucket (step 3, 2026-12-01).
 - [x] GitHub:
   - the `data` environment exists, deployable from `main` only (2026-10-08);
   - `main` requires a pull request with 1 approval, including approval of the most recent push (2026-12-01);
   - the variables `R2_BUCKET` and `R2_RAW_BUCKET` are set (2026-10-08).
 - [x] The explorer reads from R2: dsi-rse/cpr-explorer-v2#17 went live at https://pesticideinfo.uchicago-dsi.org on 2026-12-01, so Publish data now changes the live site.
-- [ ] The `data` environment has no secrets yet. Add the CI key's `R2_*` (step 5). The old `AWS_*`/`BATCH_*` are still repo-level, so any branch workflow can read them until someone re-enters them in `data` and deletes the repo copies.
-- [ ] Keys. See step 5.
+- [ ] The `R2_*` secrets are repo-level, so any branch workflow can read them. Move them into the `data` environment and delete the repo copies (step 6). The old `AWS_*`, `BATCH_*` and `ECR_REPOSITORY_NAME` secrets are only used by the old Batch workflow, which no longer affects the live site. Delete them, deactivate that key in AWS IAM, and disable the workflow.
+- [ ] Uploader keys. See step 5, and test one in Cyberduck before sending it.
 
 ## One-time setup
 
