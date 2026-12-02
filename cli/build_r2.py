@@ -84,7 +84,11 @@ def main(data_dir=DATA_DIR):
     "counties": f"""select "Area Name" "Name", DPR_ID::int::varchar "CountyCode", FIPS from read_csv('{county_xwalk}', all_varchar=true) order by 1""",
   }
   for name, q in lookups.items():
-    con.sql(f"copy ({q}) to '{out}/lookup/{name}.json' (format json, array true)")
+    path = out / "lookup" / f"{name}.json"
+    con.sql(f"copy ({q}) to '{path}' (format json, array true)")
+    # a null label makes the explorer's filter dropdown close on select (v20261201-2152's Product and Use Type)
+    if bad := [r for r in json.loads(path.read_text()) if None in r.values()]:
+      raise ValueError(f"lookup/{name}.json has {len(bad)} rows with a missing value, e.g. {bad[:3]}")
   con.sql(f"""copy (select chem_code, major_category, ai_type ai_type_ID, health from '{meta}/categories.parquet')
     to '{out}/lookup/chem_attrs.parquet' {PARQUET}""")
   # the Build data workflow adds the version; Publish data makes it /manifest.json, which the FE reads at startup

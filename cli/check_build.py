@@ -94,7 +94,8 @@ with tempfile.TemporaryDirectory() as tmp:
   assert attrs.fetchall() == [("a", "C", "0", "H")]
 
 # parse_meta: a code the PUR tables don't have yet is named from the CalPIP exports (the newest year's name wins), old
-# float-style codes ('78.0') match their cleaned form, and junk codes, which clean to '0', get no entry
+# float-style codes ('78.0') match their cleaned form, junk codes, which clean to '0', get no entry, and a code seen
+# only on an adjuvant row (YEAR 'N/A' since CalPIP 2026.01) still gets its name
 with tempfile.TemporaryDirectory() as tmp:
   d = Path(tmp)
   (d / "calpip").mkdir()
@@ -102,7 +103,8 @@ with tempfile.TemporaryDirectory() as tmp:
   parse_meta.DATA_DIR, parse_meta.pur_meta_dir = d, d / "pur/meta"
   cols = "YEAR, CHEMICAL_CODE, CHEMICAL_NAME, SITE_CODE, SITE_NAME, PRODUCT_NUMBER, PRODUCT_NAME"
   duckdb.sql(f"""copy (select * from (values ('2023', '3551', 'CHEM A', '10', 'SITE TEN', '5', 'PROD FIVE'),
-      ('2023', '3551', 'CHEM A', '77', 'NEW SITE', '999', 'NEW NAME'), ('2023', 'GA', 'JUNK', 'GA', 'JUNK', 'GA', 'JUNK'))
+      ('2023', '3551', 'CHEM A', '77', 'NEW SITE', '999', 'NEW NAME'), ('2023', 'GA', 'JUNK', 'GA', 'JUNK', 'GA', 'JUNK'),
+      ('N/A', 'N/A', 'N/A', '79', 'ADJ SITE', '1000', 'ADJ PROD'))
     t({cols})) to '{d}/calpip/calpip_2023.parquet'""")
   duckdb.sql(f"""copy (select * from (values ('2022.0', '3551.0', 'CHEM A', '78.0', 'OLD SITE', '999.0', 'OLD NAME'))
     t({cols})) to '{d}/calpip/calpip_2022.parquet'""")
@@ -110,12 +112,13 @@ with tempfile.TemporaryDirectory() as tmp:
   (d / "pur/meta/site.txt").write_text("site_code,site_name\n10,SITE TEN TABLE\n")
   (d / "pur/meta/product.txt").write_text("prodno,product_name\n5,PROD FIVE TABLE\n")
   # the codes calpip_full uses, which is what parse_meta keeps
-  used = pd.DataFrame({"chem_code": ["3551", "3551", "0"], "site_code": ["10", "77", "78"], "prodno": ["5", "999", "0"]})
+  used = pd.DataFrame({"chem_code": ["3551", "3551", "0", "0"], "site_code": ["10", "77", "78", "79"],
+                       "prodno": ["5", "999", "0", "1000"]})
   names = {cfg["name"]: parse_meta.read_pur_meta(cfg, used).values.tolist() for cfg in parse_meta.PUR_META_FILES}
   assert names == {
     "chemicals": [["3551", "CHEM A TABLE"]],
-    "sites": [["77", "NEW SITE"], ["78", "OLD SITE"], ["10", "SITE TEN TABLE"]],
-    "products": [["999", "NEW NAME"], ["5", "PROD FIVE TABLE"]],
+    "sites": [["79", "ADJ SITE"], ["77", "NEW SITE"], ["78", "OLD SITE"], ["10", "SITE TEN TABLE"]],
+    "products": [["1000", "ADJ PROD"], ["999", "NEW NAME"], ["5", "PROD FIVE TABLE"]],
   }, names
 
 print("build ok")
