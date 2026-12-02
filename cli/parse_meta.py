@@ -285,8 +285,10 @@ def get_use_stats_config(calpip_data):
   ]
 
 def names_from_exports(code_col, name_col):
-  # code -> name from the CalPIP exports themselves, newest year's name; '0' is what junk codes clean to
-  return duckdb.sql(f"""select {code(code_col)} AS code, arg_max({name_col}, try_cast(try_cast(YEAR as double) as int)) AS name
+  # code -> name from the CalPIP exports themselves, newest year's name; '0' is what junk codes clean to.
+  # coalesce: CalPIP 2026.01 sends YEAR 'N/A' on adjuvant rows, and arg_max skips null keys, so a product or site
+  # seen only on adjuvant rows would get no name (a null label breaks the explorer's dropdowns)
+  return duckdb.sql(f"""select {code(code_col)} AS code, arg_max({name_col}, coalesce(try_cast(try_cast(YEAR as double) as int), 0)) AS name
     from read_parquet('{DATA_DIR}/calpip/calpip_20*.parquet', union_by_name=true)
     where nullif({name_col}, 'nan') is not null group by 1 having code <> '0'""").df()
 
@@ -409,6 +411,8 @@ def main():
   restricted_materials_data['DPR chem code'] = restricted_materials_data['DPR chem code'].astype(int).astype(str)
   categories_data = categories_data.merge(restricted_materials_data, left_on="CHEM_CODE", right_on="DPR chem code", how="left")
   categories_data = categories_data.rename(columns=RENAME_DICT)
+  # PAN leaves AI_TYPE blank for chemicals it hasn't typed yet; without this they become a null Use Type option
+  categories_data['ai_type'] = categories_data['ai_type'].fillna('UNCLASSIFIED')
 
   if ONLY_USE_ACTIVE:
     active_chems = calpip_data['chem_code'].unique()
